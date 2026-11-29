@@ -197,6 +197,12 @@ Rectangle {
         }
     }
 
+    Text {
+        anchors.centerIn: parent
+        text: qsTr("Opening 3D view…")
+        visible: !viewport.captureMode && !viewport.framed && viewport.modelSource.toString() !== ""
+    }
+
     OrbitControls {
         id: orbitControls
         objectName: "orbitControls"

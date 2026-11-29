@@ -6,6 +6,7 @@
 from math import ceil
 from pathlib import Path
 from threading import Event
+from typing import Optional
 
 from PIL import Image
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -33,7 +34,7 @@ class RenderSurface(BoardViewport):
         output_size: tuple[int, int],
         *,
         shadow: ShadowSettings = DEFAULT_SHADOW,
-        screen: QScreen | None = None,
+        screen: Optional[QScreen] = None,
     ) -> None:
         super().__init__()
         self.model = model
@@ -42,16 +43,16 @@ class RenderSurface(BoardViewport):
         self.set_shadow(shadow)
         self.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        surface_format = self.format()
+        surface_format = self.surface.format()
         surface_format.setAlphaBufferSize(8)
-        self.setFormat(surface_format)
-        self.setClearColor(QColor("transparent"))
+        self.surface.setFormat(surface_format)
+        self.surface.setClearColor(QColor("transparent"))
         if screen is not None:
             self.setScreen(screen)
         scale = self.devicePixelRatioF()
         self.resize(*(ceil(pixels / scale) for pixels in output_size))
         self.timeout = QTimer(self, singleShot=True, interval=CAPTURE_TIMEOUT_MS)
-        self.failure: str | None = None
+        self.failure: Optional[str] = None
         self.timeout.timeout.connect(self.capture_timeout)
         self.ready.connect(self.model_ready)
         self.failed.connect(self.record_failure)
@@ -66,7 +67,7 @@ class RenderSurface(BoardViewport):
     def initialize_scene(self) -> None:
         # A hidden widget may need an explicit frame before Qt resolves the model bounds.
         if self.timeout.isActive():
-            self.grabFramebuffer()
+            self.surface.grabFramebuffer()
 
     def model_ready(self) -> None:
         if self.timeout.isActive():
@@ -86,7 +87,7 @@ class RenderSurface(BoardViewport):
         self.close()
         self.deleteLater()
 
-    def grab_render(self, camera: ViewportCamera | None) -> QImage:
+    def grab_render(self, camera: Optional[ViewportCamera]) -> QImage:
         """Render the requested crop or use the camera already fitted to the model."""
         if camera is not None:
             self.rootObject().setRenderCamera(
@@ -97,7 +98,7 @@ class RenderSurface(BoardViewport):
                 camera.pan_y,
                 camera.frame_half_width,
             )
-        frame = self.grabFramebuffer()
+        frame = self.surface.grabFramebuffer()
         if self.failure is not None:
             raise PreviewError(self.failure)
         if frame.isNull():

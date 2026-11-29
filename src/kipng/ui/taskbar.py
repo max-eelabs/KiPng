@@ -6,6 +6,7 @@
 import ctypes as ct
 import logging
 from pathlib import Path
+from typing import Optional
 from uuid import UUID
 
 from PySide6.QtCore import QEvent, QObject
@@ -34,7 +35,7 @@ class PropertyValue(ct.Structure):
     ]
 
 
-def set_shell_icon(hwnd: int, icon: Path | None) -> None:
+def set_shell_icon(hwnd: int, icon: Optional[Path]) -> None:
     """Set or clear the window's taskbar identity and icon resource."""
     store = ct.c_void_p()
     interface_id = (ct.c_ubyte * 16).from_buffer_copy(PROPERTY_STORE_ID)

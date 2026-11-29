@@ -4,20 +4,28 @@
 """Translate preview worker results into snapshots or messages for the window."""
 
 import logging
+from contextlib import suppress
 from pathlib import Path
 from queue import Queue
 from threading import Event
+from typing import Optional, Union
 
 from ..contracts import BoardSnapshot, ModelExporter, PreviewCancelled, PreviewError
 
 LOGGER = logging.getLogger(__name__)
 
 
+def discard_model(model: Path) -> None:
+    # The application's temporary directory will retry cleanup at shutdown.
+    with suppress(OSError):
+        model.unlink(missing_ok=True)
+
+
 def prepare_preview_model(
     exporter: ModelExporter,
     model: Path,
     cancelled: Event,
-    results: Queue[BoardSnapshot | str | None],
+    results: Queue[Optional[Union[BoardSnapshot, str]]],
     reloading: bool,
 ) -> None:
     """Export off the Qt thread and enqueue the result for the window."""

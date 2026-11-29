@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
+from typing import Optional
 
 from ..contracts import BoardSnapshot, PreviewCancelled
 from .board import QUOTED_TEXT
@@ -59,7 +60,7 @@ def footprint_models(text: str) -> Iterator[tuple[str, list[str]]]:
             depth += 1
 
 
-def model_path(escaped: str, project_dir: Path | None) -> Path | None:
+def model_path(escaped: str, project_dir: Optional[Path]) -> Optional[Path]:
     """Resolve model paths with the project directory and process environment."""
     try:
         filename = json.loads(f'"{escaped}"')

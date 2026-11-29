@@ -5,6 +5,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Optional
 
 WHITE = "#FFFFFF"
 BACKGROUND_COLORS = {
@@ -32,7 +33,7 @@ class BackgroundTexture(Enum):
 class BackgroundSettings:
     """An opaque RGB hex color or None for transparency, with an optional texture."""
 
-    color: str | None = WHITE
+    color: Optional[str] = WHITE
     texture: BackgroundTexture = BackgroundTexture.NONE
 
     @property

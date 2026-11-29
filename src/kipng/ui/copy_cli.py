@@ -6,6 +6,7 @@
 import shlex
 import sys
 from pathlib import Path
+from typing import Optional
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -52,7 +53,7 @@ def render_command(
     return shlex.join(args)
 
 
-def copy_cli(view: BoardViewport | None, snapshot: BoardSnapshot | None) -> None:
+def copy_cli(view: Optional[BoardViewport], snapshot: Optional[BoardSnapshot]) -> None:
     if view is None or snapshot is None:
         return
     if snapshot.board_path is None or not snapshot.board_path.is_file():

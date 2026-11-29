@@ -4,6 +4,7 @@
 """Camera presets and framing guide for the viewport."""
 
 from collections.abc import Callable
+from typing import Optional
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -18,7 +19,7 @@ from ....contracts.render import CAMERA_PRESETS
 from ...viewport.pane import BoardViewport
 
 
-def create_section(get_viewport: Callable[[], BoardViewport | None]) -> QWidget:
+def create_section(get_viewport: Callable[[], Optional[BoardViewport]]) -> QWidget:
     section = QWidget()
     layout = QVBoxLayout(section)
     layout.setContentsMargins(0, 0, 0, 0)

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from typing import Optional
 
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
@@ -21,7 +22,7 @@ from .render import RenderSurface
 @contextmanager
 def open_render_surface(
     snapshot: BoardSnapshot, settings: RenderOptions, cancelled: Event
-) -> Iterator[tuple[RenderSurface, PcbGeometry | None]]:
+) -> Iterator[tuple[RenderSurface, Optional[PcbGeometry]]]:
     app = QApplication.instance() or QApplication(["KiPng"])
     with TemporaryDirectory(prefix="kipng-cli-") as directory:
         model = Path(directory) / "board.glb"
@@ -42,7 +43,7 @@ def wait_for_model(surface: RenderSurface, cancelled: Event) -> None:
     finished = False
     failure = None
 
-    def finish(message: str | None = None) -> None:
+    def finish(message: Optional[str] = None) -> None:
         nonlocal finished, failure
         if finished:
             return

@@ -95,7 +95,7 @@ def test_loading_covers_split_until_viewport_is_ready(app, monkeypatch, tmp_path
         assert preview.size() == expanded
         assert preview.viewer.fitted_size == preview.viewer.size()
         assert preview.viewer.fitted_size.height() == expanded.height() - preview.menu_bar.height()
-        assert preview.controls.width() == 240
+        assert preview.controls.width() == preview.controls.sizeHint().width()
         assert preview.controls.findChild(QLabel).text() == "Viewport"
         buttons = {button.text(): button for button in preview.controls.findChildren(QPushButton)}
         expected = {

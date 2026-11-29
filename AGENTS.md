@@ -1,7 +1,8 @@
 # Code Style
 
 These conventions apply to project-owned Python, QML, installer scripts, and tests.
-KiPng targets KiCad 10.0 on Windows with 64-bit Python 3.10–3.13 and PySide6.
+KiPng targets KiCad 10.0 with 64-bit Python 3.9–3.13 and PySide6.
+Use Python 3.9 as the compatibility baseline.
 Preserve behavior during style changes and leave generated files and downloaded
 dependencies untouched.
 
@@ -109,7 +110,7 @@ Tests should use temporary directories and run without a live KiCad session.
 Use test doubles at IPC and exporter boundaries where needed and keep Qt tests
 compatible with the offscreen platform. The
 [CI workflow](.github/workflows/ci.yml) checks the CLI entrypoint and runs the
-test suite on Windows, Linux, and macOS with Python 3.10.
+test suite on Windows, Linux, and macOS with Python 3.9 and 3.10.
 For changes affecting KiCad integration, installation, or viewport behavior,
 also smoke-test the affected path in KiCad 10.0 when available. Report live
 KiCad checks separately from automated tests.

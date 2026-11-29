@@ -10,6 +10,7 @@ from contextlib import ExitStack, contextmanager
 from errno import EACCES, EPERM, EROFS
 from pathlib import Path, PureWindowsPath
 from threading import Event
+from typing import Optional
 from uuid import uuid4
 
 from kipy import KiCad
@@ -59,7 +60,7 @@ class KiCadBoardSource:
 class FileBoardSource:
     """Read a saved PCB and resolve its project-relative assets."""
 
-    def __init__(self, path: Path, preferred_cli: str | None = None) -> None:
+    def __init__(self, path: Path, preferred_cli: Optional[str] = None) -> None:
         self.path = path
         self.preferred_cli = preferred_cli
 

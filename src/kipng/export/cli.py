@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from threading import Event
 from time import monotonic
+from typing import Optional, Protocol
 
 from ..contracts import PreviewCancelled, PreviewError
 
@@ -19,8 +20,12 @@ LOGGER = logging.getLogger(__name__)
 MACOS_CLI = Path("/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli")
 
 
+class Cancellation(Protocol):
+    def is_set(self) -> bool: ...
+
+
 def run_cli(
-    args: list[str], cancelled: Event, timeout: int, *, env: dict[str, str] | None = None
+    args: list[str], cancelled: Cancellation, timeout: int, *, env: Optional[dict[str, str]] = None
 ) -> str:
     if cancelled.is_set():
         raise PreviewCancelled
@@ -62,7 +67,7 @@ def run_cli(
     return output
 
 
-def find_cli(preferred: str | None, cancelled: Event) -> Path:
+def find_cli(preferred: Optional[str], cancelled: Event) -> Path:
     candidates = [preferred]
     program_files = os.environ.get("ProgramFiles")
     if program_files:

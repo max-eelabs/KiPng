@@ -6,6 +6,7 @@
 import re
 from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from dataclasses import dataclass, field, fields
+from typing import Optional, Union
 
 from .background import BACKGROUND_COLORS, BackgroundSettings, BackgroundTexture
 from .colors import COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, BoardColors
@@ -29,9 +30,9 @@ def slug(label: str) -> str:
 class Control:
     key: str
     label: str
-    default: str | int
+    default: Union[str, int]
     labels: tuple[str, ...] = ()
-    limits: tuple[int, int] | None = None
+    limits: Optional[tuple[int, int]] = None
     accepts_color: bool = False
 
     def setting(self):
@@ -42,7 +43,7 @@ class Control:
     def flag(self) -> str:
         return "--" + self.key.replace("_", "-")
 
-    def parse(self, value: str) -> str | int:
+    def parse(self, value: str) -> Union[str, int]:
         if self.limits is not None:
             lower, upper = self.limits
             try:
@@ -79,7 +80,7 @@ class Control:
             help=f"{self.label} ({values}). Default {default}.",
         )
 
-    def argument(self, value: str | int) -> str:
+    def argument(self, value: Union[str, int]) -> str:
         return f"{self.flag}={slug(value) if isinstance(value, str) else value}"
 
 

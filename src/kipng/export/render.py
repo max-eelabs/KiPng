@@ -9,6 +9,7 @@ from math import ceil, pi, tan
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from typing import Optional
 
 from PIL import Image
 
@@ -140,7 +141,7 @@ def camera_arguments(
 
 def raytrace_canvas(
     camera: ViewportCamera, frame_size: tuple[int, int]
-) -> tuple[int, int, float | None]:
+) -> tuple[int, int, Optional[float]]:
     """Match the viewport lens while keeping the padded KiCad canvas bounded."""
     width = frame_size[0] + CANVAS_PADDING[0]
     height = frame_size[1] + CANVAS_PADDING[1]

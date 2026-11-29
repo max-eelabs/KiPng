@@ -4,6 +4,7 @@
 """Background presets, custom color input, and texture selection."""
 
 from collections.abc import Callable
+from typing import Optional
 
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
@@ -17,7 +18,7 @@ CUSTOM = "Custom"
 DEFAULT_CUSTOM_COLOR = "#E4DDD2"
 
 
-def swatch(color: str | None) -> QIcon:
+def swatch(color: Optional[str]) -> QIcon:
     pixmap = QPixmap(16, 16)
     pixmap.fill(QColor(color or "#F4F5F6"))
     painter = QPainter(pixmap)
@@ -32,7 +33,7 @@ def swatch(color: str | None) -> QIcon:
 
 
 def add_background_controls(
-    options: QFormLayout, get_viewport: Callable[[], BoardViewport | None]
+    options: QFormLayout, get_viewport: Callable[[], Optional[BoardViewport]]
 ) -> None:
     selector = QComboBox(objectName="backgroundSelector")
     for name in BACKGROUND.labels:

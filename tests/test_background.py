@@ -138,7 +138,9 @@ def test_texture_is_repeatable_and_keeps_its_scale_at_4k(texture):
         wide.crop((0, 0, edge * 2, edge * 2)).tobytes()
         == tile.resize((edge * 2, edge * 2), Image.Resampling.BILINEAR).tobytes()
     )
-    for base, (low, high) in zip(ImageColor.getrgb(color), tile.getextrema(), strict=True):
+    channels = tile.getextrema()
+    assert len(channels) == 3
+    for base, (low, high) in zip(ImageColor.getrgb(color), channels):
         assert low < base - 8 < base + 8 < high
 
     # Direct callers also get a flat white fill or preserved alpha for ineligible colors.
