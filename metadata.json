@@ -18,8 +18,8 @@
   },
   "versions": [
     {
-      "version": "0.1.0",
-      "status": "stable",
+      "version": "0.1.1",
+      "status": "development",
       "runtime": "ipc",
       "kicad_version": "10.0",
       "platforms": ["windows", "linux", "macos"]
