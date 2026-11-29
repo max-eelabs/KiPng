@@ -9,11 +9,13 @@ import shutil
 import struct
 from copy import deepcopy
 from math import isclose
+from mmap import ACCESS_READ, mmap
 from pathlib import Path
 from typing import Optional
 
 from ..contracts import BOARD_MATERIAL_TAGS, PcbGeometry
 from ..contracts.colors import PREVIEW_COPPER_RGB
+from .glb_batch import batch_board_faces
 from .glb_transparency import restore_component_opacity
 from .paste import add_paste_surfaces
 from .vrml import SourceMaterial
@@ -49,13 +51,31 @@ def prepare_preview_materials(
         restored = restore_component_opacity(scene, component_materials or {})
         changed = adjust_materials(materials)
         binary_start = source.tell()
-        extra = b""
-        if paste_plots:
+        extra = bytearray()
+        buffers = scene.get("buffers", [])
+        can_batch = (
+            bool(board_name and scene.get("accessors") and scene.get("bufferViews"))
+            and len(buffers) == 1
+            and "uri" not in buffers[0]
+        )
+        if paste_plots or can_batch:
             binary_size, binary_tag = struct.unpack("<I4s", source.read(8))
             # KiCad exports a single embedded buffer in a GLB BIN chunk.
             if binary_tag != b"BIN\0" or binary_start + 8 + binary_size != length:
                 raise ValueError("Expected an embedded KiCad GLB buffer.")
-            extra = add_paste_surfaces(scene, board_name, paste_plots, binary_size)
+            if can_batch:
+                # Windows can reposition the file handle when it creates a mapping.
+                with (
+                    model.open("rb") as batch_source,
+                    mmap(batch_source.fileno(), 0, access=ACCESS_READ) as mapped,
+                ):
+                    extra = batch_board_faces(
+                        scene, board_name, mapped, binary_start + 8, binary_size
+                    )
+            if paste_plots:
+                extra.extend(
+                    add_paste_surfaces(scene, board_name, paste_plots, binary_size + len(extra))
+                )
             if extra:
                 scene["buffers"][0]["byteLength"] = binary_size + len(extra)
             else:

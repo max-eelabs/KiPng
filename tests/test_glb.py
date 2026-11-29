@@ -120,6 +120,82 @@ def test_invalid_glb_is_rejected_without_overwriting_it(tmp_path):
     assert model.read_bytes() == invalid
 
 
+def test_batches_opaque_board_faces_without_changing_vertices_or_transparency(tmp_path):
+    # Store three faces in contiguous vertex ranges, each indexed from its own first vertex.
+    vertices = [
+        (x, y, 0.0) for offset in (0, 2, 4) for x, y in ((offset, 0), (offset, 1), (offset + 1, 0))
+    ]
+    position_data = b"".join(struct.pack("<3f", *point) for point in vertices)
+    index_data = struct.pack("<9H", *([0, 2, 1] * 3)) + b"\0\0"
+    binary = position_data + index_data
+    positions = [
+        {
+            "bufferView": 0,
+            "byteOffset": 36 * face,
+            "componentType": 5126,
+            "count": 3,
+            "type": "VEC3",
+            "min": [2 * face, 0, 0],
+            "max": [2 * face + 1, 1, 0],
+        }
+        for face in range(3)
+    ]
+    indices = [
+        {
+            "bufferView": 1,
+            "byteOffset": 6 * face,
+            "componentType": 5123,
+            "count": 3,
+            "type": "SCALAR",
+        }
+        for face in range(3)
+    ]
+    primitives = [
+        {"material": int(face == 2), "attributes": {"POSITION": face}, "indices": 3 + face}
+        for face in range(3)
+    ]
+    scene = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": len(position_data)},
+            {"buffer": 0, "byteOffset": len(position_data), "byteLength": len(index_data)},
+        ],
+        "accessors": positions + indices,
+        "materials": [{}, {"alphaMode": "BLEND"}],
+        "meshes": [{"name": "board_copper", "primitives": primitives}],
+    }
+    scene_data = json.dumps(scene).encode("utf-8")
+    scene_data += b" " * (-len(scene_data) % 4)
+    model = tmp_path / "board.glb"
+    header = struct.pack(
+        "<4sIII4s", b"glTF", 2, 28 + len(scene_data) + len(binary), len(scene_data), b"JSON"
+    )
+    model.write_bytes(header + scene_data + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+    # The two opaque faces now share a draw primitive, with their original winding and positions.
+    prepare_preview_materials(model, board_name="board")
+    result = model.read_bytes()
+    json_size = struct.unpack_from("<I", result, 12)[0]
+    updated = json.loads(result[20 : 20 + json_size])
+    merged, transparent = updated["meshes"][0]["primitives"]
+    assert transparent == primitives[2]
+    assert merged["material"] == primitives[0]["material"]
+    accessor = updated["accessors"][merged["attributes"]["POSITION"]]
+    assert accessor == {**positions[0], "count": 6, "max": [3, 1, 0]}
+    index_accessor = updated["accessors"][merged["indices"]]
+    index_view = updated["bufferViews"][index_accessor["bufferView"]]
+    assert index_accessor["count"] == 6
+    assert index_view["byteOffset"] == len(binary)
+    updated_binary = result[28 + json_size :]
+    assert updated_binary[: len(binary)] == binary
+    assert struct.unpack("<6H", updated_binary[len(binary) :]) == (0, 2, 1, 3, 5, 4)
+
+    # Reprocessing the already batched scene leaves its bytes unchanged.
+    prepare_preview_materials(model, board_name="board")
+    assert model.read_bytes() == result
+
+
 def test_preview_neutralizes_white_led_housing_and_preserves_lens_colors(tmp_path, write_glb):
     # Use the linear RGB exported for KiCad's LED housing, amber diffuser, and blue lens.
     housing = [0.777554274, 0.769720018, 0.626096785, 1.0]
