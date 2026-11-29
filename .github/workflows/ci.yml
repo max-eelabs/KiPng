@@ -18,8 +18,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
-        python: ["3.9", "3.10"]
+        include:
+          - os: ubuntu-latest
+            python: "3.14"
+          - os: macos-latest
+            python: "3.9"
+          - os: windows-latest
+            python: "3.10"
     env:
       QT_QPA_PLATFORM: offscreen
     steps:

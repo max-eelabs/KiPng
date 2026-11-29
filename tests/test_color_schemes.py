@@ -15,6 +15,7 @@ from kipng.ui.viewport.pane import BoardViewport
 
 def write_layered_model(path):
     # Both mask faces have different tints, and the component shares the laminate material.
+    # Magenta is identical in linear RGB and sRGB across Qt importer versions.
     layers = ("PCB", "soldermask", "soldermask", "silkscreen", "component")
     materials = [
         {
@@ -22,7 +23,7 @@ def write_layered_model(path):
             "pbrMetallicRoughness": {"baseColorFactor": color, "metallicFactor": 0},
         }
         for color, mode in (
-            ([0.4, 0.45, 0.3, 1], "OPAQUE"),
+            ([1, 0, 1, 1], "OPAQUE"),
             ([0.06, 0.16, 0.11, 0.83], "BLEND"),
             ([0.05, 0.17, 0.12, 0.83], "BLEND"),
             ([0.96, 0.96, 0.96, 1], "OPAQUE"),
@@ -101,7 +102,7 @@ def test_color_scheme_switches_live_board_materials_and_restores_green(app, tmp_
             if item.property("alphaCutoff") == 0.5
         ]
         component_color = component.property("baseColor")
-        assert component_color == QColor.fromRgbF(0.4, 0.45, 0.3)
+        assert component_color == QColor("magenta")
 
         # Green applies its more transparent mask immediately on both board faces.
         green_colors = [material.property("baseColor") for material, _ in view.board_materials]
