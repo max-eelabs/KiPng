@@ -46,7 +46,7 @@ Ray tracing with an explicit camera runs headless. Use **File → Copy CLI** in 
 > unsaved edits. The **3D Preview** action requires this setting to work.
 > [KiCad 10.0 plugin preferences](https://docs.kicad.org/10.0/en/kicad/kicad.html#plugins-preferences)
 
-1. Install KiCad 10.0 with its command-line tools. On macOS, keep KiCad's bundled Python in **Preferences → Plugins**. KiPng supports 64-bit Python 3.9–3.13, and KiCad installs the dependencies listed in the plugin's `requirements.txt`.
+1. Install KiCad 10.0 with its command-line tools. On macOS, keep KiCad's bundled Python in **Preferences → Plugins**. KiPng supports 64-bit Python 3.9–3.14. KiCad installs the dependencies for its configured Python version from the plugin's `requirements.txt`.
 2. Download a KiPng build. Each ZIP supports Windows, Linux, and macOS.
 
    - **Stable release**. Choose the `KiPng-<version>.zip` asset. [Latest stable release](https://github.com/max-eelabs/KiPng/releases/latest)
@@ -99,7 +99,7 @@ When the GLB includes a VRML footprint model, KiPng can recover source transpare
 | `src/kipng/ui/viewport/` | Left pane, QML scene, camera interaction, and overlays. |
 | `src/kipng/ui/controls/` | Right pane, control sections, and the Render footer. |
 | `tests/` | Export, material, UI, installation, and source-length checks. |
-| `.github/workflows/ci.yml` | Python 3.9 and 3.10 CI on Windows, Linux, and macOS. |
+| `.github/workflows/ci.yml` | CI with Python 3.14 on Linux, 3.9 on macOS, and 3.10 on Windows. |
 
 The exporter accepts a `BoardSource` for supplying board snapshots. The window accepts a `ModelExporter` and receives model readiness and errors from the viewport through Qt signals.
 
@@ -131,7 +131,7 @@ python -m ruff format --check .
 python -m pytest
 ```
 
-The suite uses temporary files, substitutes the KiCad editor and model exporter where needed, and checks the Qt window offscreen. GitHub Actions checks the CLI entrypoint and runs the suite on Windows, Linux, and macOS with Python 3.9 and 3.10 on pushes and pull requests. On Windows the installation tests build the PCM ZIP and verify a direct install in a temporary KiCad documents directory. Source files are limited to 250 lines.
+The suite uses temporary files, substitutes the KiCad editor and model exporter where needed, and checks the Qt window offscreen. GitHub Actions checks the CLI entrypoint and runs the suite on pushes and pull requests with Python 3.14 on Linux, 3.9 on macOS, and 3.10 on Windows. On Windows the installation tests build the PCM ZIP and verify a direct install in a temporary KiCad documents directory. Source files are limited to 250 lines.
 
 For a desktop smoke check, install the plugin into KiCad 10.0 and open **3D Preview** on an edited board. Check the loading transition, the board finish, orbit, pan, and zoom. Click **Render** and check the camera angle and framing in the PNG.
 
