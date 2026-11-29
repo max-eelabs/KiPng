@@ -10,7 +10,8 @@ from pkgutil import iter_modules
 from threading import Event
 from typing import Optional
 
-from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QFrame, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ...contracts import BoardSnapshot, ImageRenderer
 from ..viewport.pane import BoardViewport
@@ -18,6 +19,7 @@ from . import sections
 from .render import RenderControls
 
 LOGGER = logging.getLogger(__name__)
+PREFERRED_PANEL_WIDTH = 240
 
 
 class ControlsPanel(QWidget):
@@ -30,18 +32,18 @@ class ControlsPanel(QWidget):
         super().__init__()
         self.get_viewport = get_viewport
         self.snapshot: Optional[BoardSnapshot] = None
-        self.setFixedWidth(240)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         self.setEnabled(False)
 
         layout = QVBoxLayout(self)
-        scroll = QScrollArea()
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidgetResizable(True)
-        body = QWidget()
-        section_layout = QVBoxLayout(body)
+        self.scroll = QScrollArea()
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.body = QWidget()
+        section_layout = QVBoxLayout(self.body)
         section_layout.setContentsMargins(0, 0, 0, 0)
-        scroll.setWidget(body)
-        layout.addWidget(scroll, 1)
+        self.scroll.setWidget(self.body)
+        layout.addWidget(self.scroll, 1)
 
         for module in sorted(iter_modules(sections.__path__), key=lambda item: item.name):
             if module.ispkg or module.name.startswith("_"):
@@ -58,6 +60,21 @@ class ControlsPanel(QWidget):
             self.render_controls.button.setEnabled(False)
             self.render_controls.button.clicked.connect(self.start_render)
             layout.addWidget(self.render_controls)
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        margins = self.layout().contentsMargins()
+        # The scroll area reports its own minimum, which can be narrower than its native controls.
+        content_width = self.body.minimumSizeHint().width()
+        scrollbar_width = self.scroll.verticalScrollBar().sizeHint().width()
+        width = content_width + scrollbar_width + margins.left() + margins.right()
+        hint.setWidth(max(PREFERRED_PANEL_WIDTH, hint.width(), width))
+        return hint
+
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        hint.setWidth(self.minimumSizeHint().width())
+        return hint
 
     def set_ready(self, snapshot: Optional[BoardSnapshot]) -> None:
         self.snapshot = snapshot

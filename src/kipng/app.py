@@ -9,7 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Optional
 
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtQuick import QQuickWindow
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 from .diagnostics import configure_logging
@@ -41,7 +44,7 @@ def project_version() -> str:
 
 
 def create_application() -> QApplication:
-    """Set KiPng's Windows taskbar identity and default window icon."""
+    """Set KiPng's application identity and default window icon."""
     if sys.platform == "win32":
         from ctypes import windll
 
@@ -49,9 +52,26 @@ def create_application() -> QApplication:
 
     app = QApplication(sys.argv)
     app.setApplicationName("KiPng")
-    # The installed SVG sits beside the manifest, outside the kipng package.
-    app.setWindowIcon(QIcon(str(plugin_asset("kipng-logo.svg"))))
+    logo = plugin_asset("kipng-logo.svg")
+    app.setWindowIcon(dock_icon(logo) if sys.platform == "darwin" else QIcon(str(logo)))
+    LOGGER.info("Qt Quick graphics API: %s", QQuickWindow.graphicsApi().name)
     return app
+
+
+def dock_icon(logo: Path) -> QIcon:
+    """Render the square logo with a transparent margin for macOS Dock sizing."""
+    renderer = QSvgRenderer(str(logo))
+    icon = QIcon()
+    for size in (16, 32, 64, 128, 256, 512, 1024):
+        canvas = QPixmap(size, size)
+        canvas.fill(Qt.GlobalColor.transparent)
+        inset = round(size / 10)
+        edge = size - 2 * inset
+        painter = QPainter(canvas)
+        renderer.render(painter, QRectF(inset, inset, edge, edge))
+        painter.end()
+        icon.addPixmap(canvas)
+    return icon
 
 
 def main() -> int:

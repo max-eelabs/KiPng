@@ -29,6 +29,14 @@ Rectangle {
         Math.max(0, height - 2 * renderFrameInset) * renderAspectRatio
     )
     readonly property real renderFrameHeight: renderFrameWidth / renderAspectRatio
+    readonly property size previewRenderSize: {
+        if (captureMode || Qt.platform.os !== "osx" || !orbitControls.interacting)
+            return Qt.size(0, 0)
+
+        // Limit Retina render targets while the camera moves. Qt uses native pixels at rest.
+        const scale = Math.min(0.85, Math.sqrt(800000 / Math.max(1, width * height)))
+        return Qt.size(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
+    }
 
     property vector3d boardCenter
     property real boardRadius: 0
@@ -100,7 +108,10 @@ Rectangle {
     View3D {
         anchors.fill: parent
         camera: boardCamera
+        explicitTextureWidth: viewport.previewRenderSize.width
+        explicitTextureHeight: viewport.previewRenderSize.height
         layer.enabled: true
+        layer.textureSize: viewport.previewRenderSize
         layer.effect: MultiEffect {
             // Scale and offset the projected silhouette like the PNG render.
             readonly property real imageScale:
