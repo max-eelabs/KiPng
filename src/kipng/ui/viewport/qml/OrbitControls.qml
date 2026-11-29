@@ -11,12 +11,6 @@ MouseArea {
     required property real verticalHalfAngle
     property vector3d angles
     property point previousPosition
-    readonly property bool interacting: pressed || wheelIdle.running
-
-    Timer {
-        id: wheelIdle
-        interval: 150
-    }
 
     function wrapAngle(angle: real): real {
         return ((angle % 360) + 360) % 360
@@ -51,10 +45,6 @@ MouseArea {
 
     onWheel: wheel => {
         const delta = wheel.angleDelta.y || wheel.pixelDelta.y
-        if (delta === 0)
-            return
-
-        wheelIdle.restart()
         const distance = camera.z * Math.exp(-delta / 700)
         camera.z = Math.max(boardRadius * 0.3, Math.min(boardRadius * 30, distance))
     }

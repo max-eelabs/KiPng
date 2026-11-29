@@ -66,6 +66,7 @@ def test_export_stages_project_and_cleans_up(monkeypatch, tmp_path, write_glb, o
     snapshot = BoardSnapshot("live board", project_dir, "design", str(cli))
     reader = SimpleNamespace(read=lambda cancelled: snapshot)
     monkeypatch.setattr(exporter, "find_cli", lambda preferred, cancelled: cli)
+    monkeypatch.setattr(exporter, "PARALLEL_PLOTS", False)
 
     plotted = []
 
@@ -119,6 +120,50 @@ def test_export_stages_project_and_cleans_up(monkeypatch, tmp_path, write_glb, o
     assert set(project_dir.iterdir()) == {original_board, original_project}
     assert original_board.read_text(encoding="utf-8") == "last saved board"
     assert original_project.read_bytes() == b"project settings"
+
+
+@pytest.mark.parametrize("fail_glb", [False, True])
+def test_parallel_exports_use_separate_board_copies(tmp_path, monkeypatch, fail_glb):
+    # Hold the paste process open until the GLB starts. Both can write local settings.
+    snapshot = BoardSnapshot("live board", tmp_path, "project")
+    cli = tmp_path / "kicad-cli"
+    target = tmp_path / "preview.glb"
+    cancelled = Event()
+    paste_started = Event()
+    glb_started = Event()
+    paste_paths = []
+    monkeypatch.setattr(exporter, "PARALLEL_PLOTS", True)
+
+    def plot(_cli, staged, _output, stop):
+        # The paste worker can read the staging file throughout the export.
+        assert staged.read_text(encoding="utf-8") == snapshot.text
+        paste_paths.append(staged)
+        paste_started.set()
+        if fail_glb:
+            assert stop.stopped.wait(5)
+            assert stop.is_set() and staged.is_file()
+            raise PreviewCancelled
+        assert glb_started.wait(5)
+        return {"front": tmp_path / "front.svg"}
+
+    def export(_cli, staged, _target, _cancelled):
+        # The GLB process starts while the paste process is running.
+        assert paste_started.wait(5)
+        assert staged != paste_paths[0]
+        assert staged.read_text(encoding="utf-8") == snapshot.text
+        glb_started.set()
+        if fail_glb:
+            raise PreviewError("GLB failed")
+
+    # Forward the GLB error and join the paste worker before cleaning up.
+    monkeypatch.setattr(exporter, "export_paste_plots", plot)
+    monkeypatch.setattr(exporter, "export_glb", export)
+    expected = pytest.raises(PreviewError, match="GLB failed") if fail_glb else nullcontext()
+    with board.stage_board(snapshot, tmp_path) as staged, expected:
+        plots = exporter.export_board_files(cli, snapshot, staged, target, tmp_path, cancelled)
+        assert plots == {"front": tmp_path / "front.svg"}
+    assert not paste_paths[0].exists()
+    assert not cancelled.is_set()
 
 
 def test_unsaved_project_can_stage_in_fallback_directory(tmp_path):

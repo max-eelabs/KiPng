@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QMenuBar, QMessageBox, QProxyStyle, QStyle, QWidget
 
 
@@ -31,13 +31,13 @@ class FileMenuBar(QMenuBar):
         log: Optional[Path],
     ) -> None:
         super().__init__(parent)
-        self.setNativeMenuBar(False)
-        self.mnemonic_style = MnemonicStyle()
-        self.mnemonic_style.setParent(self)
-        self.setStyle(self.mnemonic_style)
-
+        self.setNativeMenuBar(QGuiApplication.platformName() == "cocoa")
         self.file_menu = self.addMenu("&File")
-        self.file_menu.setStyle(self.mnemonic_style)
+        if not self.isNativeMenuBar():
+            self.mnemonic_style = MnemonicStyle()
+            self.mnemonic_style.setParent(self)
+            self.setStyle(self.mnemonic_style)
+            self.file_menu.setStyle(self.mnemonic_style)
         self.render_action = self.file_menu.addAction("&Render", render)
         self.copy_cli_action = self.file_menu.addAction("&Copy CLI", copy_cli)
         self.reload_action = self.file_menu.addAction("Re&load Board", reload_board)

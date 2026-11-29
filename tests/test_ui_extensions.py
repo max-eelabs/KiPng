@@ -1,16 +1,17 @@
 # Copyright (c) 2026 Maxim Pavlov
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import sys
 from threading import Event
 
 import pytest
-from PySide6.QtCore import QObject, QPoint, QSize, Qt, QUrl
+from PySide6.QtCore import QUrl
 from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QComboBox, QLabel, QPushButton, QScrollArea
 
 from kipng.app import dock_icon, plugin_asset
+from kipng.ui import window
 from kipng.ui.controls import sections
 from kipng.ui.controls.panel import ControlsPanel
 from kipng.ui.viewport import pane
@@ -28,33 +29,46 @@ def test_qml_viewport_loads_without_a_gpu(app):
     assert not root.property("framed")
 
 
-def test_preview_resolution_scales_only_during_mac_interaction(app):
-    # Provide a framed scene so the orbit area accepts input without loading a model.
-    view = pane.BoardViewport()
-    view.resize(800, 600)
-    view.setSource(QUrl.fromLocalFile(str(pane.VIEWPORT_QML)))
-    root = view.rootObject()
-    root.setProperty("boardRadius", 1)
-    orbit = root.findChild(QObject, "orbitControls")
-    view.show()
-    app.processEvents()
+def test_native_viewport_loads_and_releases_the_shared_scene(app):
+    # Exercise the native window with the same scene as the capture widget.
+    view = pane.BoardViewport(native=True)
     try:
-        # The interactive target is smaller on macOS and uses native pixels on other hosts.
-        center = QPoint(400, 300)
-        assert root.property("previewRenderSize") == QSize(0, 0)
-        QTest.mousePress(view, Qt.MouseButton.LeftButton, pos=center)
-        assert orbit.property("interacting")
-        expected = QSize(680, 510) if sys.platform == "darwin" else QSize(0, 0)
-        assert root.property("previewRenderSize") == expected
+        view.setSource(QUrl.fromLocalFile(str(pane.VIEWPORT_QML)))
+        assert isinstance(view.surface, QQuickView)
+        assert view.rootObject() is not None
 
-        # Export capture uses native pixels even with the interactive gesture active.
-        root.setProperty("captureMode", True)
-        assert root.property("previewRenderSize") == QSize(0, 0)
-        root.setProperty("captureMode", False)
-        QTest.mouseRelease(view, Qt.MouseButton.LeftButton, pos=center)
-        assert root.property("previewRenderSize") == QSize(0, 0)
+        # Release the QML scene before the caller removes the temporary model.
+        view.release_model()
+        assert view.rootObject() is None
     finally:
         view.close()
+
+
+def test_native_viewport_loads_at_its_final_window_size(app, monkeypatch, tmp_path):
+    # Give the native QML scene board bounds without requiring the GPU to render a frame.
+    sizes_at_load = []
+
+    def load_model(view, _model):
+        view.setSource(QUrl.fromLocalFile(str(pane.VIEWPORT_QML)))
+        scene = view.rootObject()
+        sizes_at_load.append((scene.width(), scene.height()))
+        scene.setProperty("boardRadius", 1.0)
+        view.ready.emit()
+
+    monkeypatch.setattr(window, "uses_native_viewport", lambda: True)
+    monkeypatch.setattr(pane.BoardViewport, "load_model", load_model)
+    preview = window.PreviewWindow(tmp_path / "board.glb", lambda *_: None)
+    try:
+        # Expand before loading so the startup camera uses the final frame on macOS.
+        preview.show()
+        preview.load_model(preview.model)
+        assert preview.board_ready and preview.size() == preview.expanded_size()
+        scene = preview.viewer.rootObject()
+        assert sizes_at_load == [(preview.viewer.width(), preview.viewer.height())]
+        assert scene.height() > window.LOADER_SIZE.height()
+    finally:
+        preview.close()
+        preview.shutdown()
 
 
 def test_dock_icon_insets_the_logo(app):
@@ -166,7 +180,7 @@ def test_viewport_forwards_qml_failure(app, tmp_path):
         # Load the QML scene through the viewport widget.
         view.load_model(tmp_path / "board.glb")
         root = view.rootObject()
-        assert root is not None, [error.toString() for error in view.errors()]
+        assert root is not None, [error.toString() for error in view.surface.errors()]
 
         # Forward the QML error text to the Python signal consumer.
         root.loadFailed.emit("Model could not be opened.")

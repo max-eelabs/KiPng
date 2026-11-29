@@ -4,7 +4,6 @@
 """Preview window and the transition from export to an interactive viewport."""
 
 import logging
-from contextlib import suppress
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
@@ -19,8 +18,8 @@ from .controls.panel import ControlsPanel
 from .copy_cli import copy_cli
 from .file_menu import FileMenuBar
 from .loading import LOADER_SIZE, LoadingScreen, resize_centered, show_compact
-from .preview_export import prepare_preview_model
-from .viewport.pane import BoardViewport
+from .preview_export import discard_model, prepare_preview_model
+from .viewport.pane import BoardViewport, uses_native_viewport
 
 VIEWPORT_TIMEOUT_MS = 30_000
 PREVIEW_MINIMUM_SIZE = QSize(560, 300)
@@ -53,11 +52,11 @@ class PreviewWindow(QWidget):
         self.split.addStretch(1)
         self.split.addWidget(self.separator)
         self.split.addWidget(self.controls)
-
-        # Let Qt initialize the viewport behind the loader without exposing the split.
+        # A native child window stacks above widgets and cannot sit behind the loader.
         self.loading = LoadingScreen()
         self.stack = QStackedLayout(self)
-        self.stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
+        if not uses_native_viewport():
+            self.stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
         self.menu_bar = FileMenuBar(
             self,
             lambda: self.controls.start_render(),
@@ -154,7 +153,7 @@ class PreviewWindow(QWidget):
             self.worker.join()
         if isinstance(result, str):
             if self.pending_model != self.model:
-                self.discard_model(self.pending_model)
+                discard_model(self.pending_model)
             if self.board_ready:
                 self.reveal_workspace()
                 QMessageBox.warning(self, "Reload failed", result)
@@ -166,25 +165,23 @@ class PreviewWindow(QWidget):
         self.model = self.pending_model
         self.load_model(self.model)
         if previous_model != self.model:
-            self.discard_model(previous_model)
-
-    @staticmethod
-    def discard_model(model: Path) -> None:
-        # The application's temporary directory will retry cleanup at shutdown.
-        with suppress(OSError):
-            model.unlink(missing_ok=True)
+            discard_model(previous_model)
 
     def load_model(self, model: Path) -> None:
         self.loading.message.setText("Opening 3D view…")
         self.board_ready = False
         if self.viewer is None:
-            self.viewer = BoardViewport()
+            self.viewer = BoardViewport(native=True) if uses_native_viewport() else BoardViewport()
             self.viewer.ready.connect(self.show_workspace)
             self.viewer.failed.connect(self.show_error)
             self.split.takeAt(0)
             self.split.insertWidget(0, self.viewer, 1)
         else:
             self.viewer.release_model()
+        if uses_native_viewport():
+            self.size_workspace()
+            self.menu_bar.show()
+            self.stack.setCurrentWidget(self.workspace)
         self.viewport_timeout.start()
         self.update_menu()
         self.viewer.load_model(model)
@@ -200,13 +197,17 @@ class PreviewWindow(QWidget):
         self.split.activate()
         self.viewer.fit_board()
 
-    def reveal_workspace(self) -> None:
+    def size_workspace(self) -> None:
         self.setMinimumSize(PREVIEW_MINIMUM_SIZE)
         if self.workspace_geometry is None:
             resize_centered(self, self.expanded_size())
         else:
             self.restoreGeometry(self.workspace_geometry)
             self.workspace_geometry = None
+
+    def reveal_workspace(self) -> None:
+        if self.stack.currentWidget() is not self.workspace:
+            self.size_workspace()
         self.menu_bar.show()
         self.stack.setCurrentWidget(self.workspace)
         self.loading.hide()
@@ -222,7 +223,6 @@ class PreviewWindow(QWidget):
         self.viewport_timeout.stop()
         self.controls.setEnabled(False)
         self.loading.show_error(message)
-        self.loading.show()
         self.stack.setCurrentWidget(self.loading)
         self.board_ready = False
         self.menu_bar.setVisible(self.menu_bar.open_log_action.isEnabled())

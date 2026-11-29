@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QVector2D
+from PySide6.QtGui import QColor, QGuiApplication, QVector2D
+from PySide6.QtQuick import QQuickItem, QQuickView
 from PySide6.QtQuick3D import QQuick3DObject
 from PySide6.QtQuickWidgets import QQuickWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ...contracts import BOARD_MATERIAL_TAGS, PcbGeometry, ViewportCamera
 from ...contracts.background import DEFAULT_BACKGROUND, WHITE, BackgroundSettings, BackgroundTexture
@@ -32,16 +34,33 @@ FEATURES_DIR = VIEWPORT_QML.with_name("features")
 LOGGER = logging.getLogger(__name__)
 
 
-class BoardViewport(QQuickWidget):
+def uses_native_viewport() -> bool:
+    return QGuiApplication.platformName() == "cocoa"
+
+
+class BoardViewport(QWidget):
     ready = Signal()
     failed = Signal(str)
 
-    def __init__(self) -> None:
+    def __init__(self, *, native: bool = False) -> None:
         super().__init__()
-        self.setClearColor(QColor("white"))
-        self.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
-        self.engine().addImageProvider("backdrop", BackgroundImageProvider())
-        self.sceneGraphError.connect(self.show_graphics_error)
+        if native:
+            # A native QQuickView can use Qt's threaded render loop with Metal.
+            self.surface = QQuickView()
+            self.surface.setColor(QColor("white"))
+            self.surface.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+            host = self.createWindowContainer(self.surface, self)
+        else:
+            self.surface = QQuickWidget(self)
+            self.surface.setClearColor(QColor("white"))
+            self.surface.setResizeMode(QQuickWidget.ResizeMode.SizeRootObjectToView)
+            host = self.surface
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(host)
+        self.setFocusProxy(host)
+        self.surface.engine().addImageProvider("backdrop", BackgroundImageProvider())
+        self.surface.sceneGraphError.connect(self.show_graphics_error)
         self.board_materials: list[tuple[QQuick3DObject, str]] = []
         self.color_scheme = COLOR_SCHEMES[DEFAULT_COLOR_SCHEME]
         self.background = DEFAULT_BACKGROUND
@@ -49,6 +68,13 @@ class BoardViewport(QQuickWidget):
         self.output_size = DEFAULT_OUTPUT_SIZE
         self.render_engine = RenderEngine(ENGINE.default)
         self.render_frame_visible = False
+
+    def setSource(self, url: QUrl) -> None:
+        self.layout().activate()
+        self.surface.setSource(url)
+
+    def rootObject(self) -> Optional[QQuickItem]:
+        return self.surface.rootObject()
 
     def reset_settings(self) -> None:
         """Restore the startup render settings and refit the default camera."""
@@ -72,7 +98,7 @@ class BoardViewport(QQuickWidget):
         self.setSource(QUrl.fromLocalFile(str(VIEWPORT_QML)))
         scene = self.rootObject()
         if scene is None:
-            errors = "\n".join(error.description() for error in self.errors())
+            errors = "\n".join(error.description() for error in self.surface.errors())
             self.report_failure(f"Could not load the 3D viewport.\n\n{errors}")
             return
 
