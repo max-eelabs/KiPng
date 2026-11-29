@@ -7,6 +7,7 @@ import struct
 from io import BytesIO
 from math import ceil
 from pathlib import Path
+from typing import Optional
 
 from PIL import Image
 from PySide6.QtCore import QRectF, Qt
@@ -53,7 +54,7 @@ def add_paste_surfaces(
     return bytes(extra)
 
 
-def paste_texture(plot: Path, bounds: QRectF) -> tuple[QRectF, bytes] | None:
+def paste_texture(plot: Path, bounds: QRectF) -> Optional[tuple[QRectF, bytes]]:
     """Rasterize the apertures to a white texture with transparent gaps."""
     svg = QSvgRenderer(str(plot))
     if not svg.isValid():

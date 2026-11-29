@@ -10,6 +10,7 @@ import struct
 from copy import deepcopy
 from math import isclose
 from pathlib import Path
+from typing import Optional
 
 from ..contracts import BOARD_MATERIAL_TAGS, PcbGeometry
 from ..contracts.colors import PREVIEW_COPPER_RGB
@@ -25,9 +26,9 @@ def prepare_preview_materials(
     model: Path,
     *,
     board_name: str = "",
-    paste_plots: dict[str, Path] | None = None,
-    component_materials: dict[str, tuple[SourceMaterial, ...]] | None = None,
-) -> PcbGeometry | None:
+    paste_plots: Optional[dict[str, Path]] = None,
+    component_materials: Optional[dict[str, tuple[SourceMaterial, ...]]] = None,
+) -> Optional[PcbGeometry]:
     updated = model.with_suffix(".tmp")
     with model.open("rb") as source:
         magic, version, length = struct.unpack("<4sII", source.read(12))
@@ -76,7 +77,7 @@ def prepare_preview_materials(
     return geometry
 
 
-def pcb_geometry(scene: dict, board_name: str) -> PcbGeometry | None:
+def pcb_geometry(scene: dict, board_name: str) -> Optional[PcbGeometry]:
     """Read the KiCad PCB body bounds, excluding overhanging footprint models."""
     accessors = scene.get("accessors", [])
     positions = [
@@ -171,9 +172,10 @@ def adjust_materials(materials: list[dict]) -> bool:
             and material.get("alphaMode", "OPAQUE") == "OPAQUE"
             and "baseColorTexture" not in pbr
             and color
+            and len(color) >= 3
             and all(
                 isclose(channel, housing, abs_tol=0.005)
-                for channel, housing in zip(color[:3], LED_HOUSING_RGB, strict=True)
+                for channel, housing in zip(color[:3], LED_HOUSING_RGB)
             )
         ):
             white = (color[0] + color[1]) / 2

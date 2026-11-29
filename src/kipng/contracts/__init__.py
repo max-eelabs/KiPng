@@ -6,7 +6,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
-from typing import Protocol
+from typing import Optional, Protocol
 
 from .background import DEFAULT_BACKGROUND, BackgroundSettings
 from .colors import BoardColors
@@ -36,11 +36,11 @@ class PcbGeometry:
 @dataclass(frozen=True)
 class BoardSnapshot:
     text: str
-    project_dir: Path | None
+    project_dir: Optional[Path]
     project_name: str
-    preferred_cli: str | None = None
-    board_path: Path | None = None
-    pcb_geometry: PcbGeometry | None = None
+    preferred_cli: Optional[str] = None
+    board_path: Optional[Path] = None
+    pcb_geometry: Optional[PcbGeometry] = None
 
 
 class BoardSource(Protocol):
@@ -50,7 +50,7 @@ class BoardSource(Protocol):
 
 
 class ModelExporter(Protocol):
-    def __call__(self, output: Path, cancelled: Event) -> BoardSnapshot | None:
+    def __call__(self, output: Path, cancelled: Event) -> Optional[BoardSnapshot]:
         """Write the preview model and return its source snapshot when available."""
         ...
 
@@ -67,7 +67,7 @@ class ViewportCamera:
     board_span: float
     frame_half_width: float
     # Assembly pivot relative to the PCB body center, in GLB axes and metres.
-    pivot: tuple[float, float, float] | None = None
+    pivot: Optional[tuple[float, float, float]] = None
 
 
 class ImageRenderer(Protocol):

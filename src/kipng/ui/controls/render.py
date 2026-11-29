@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
+from typing import Optional, Union
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QImage
@@ -30,9 +31,9 @@ class RenderControls(QWidget):
         super().__init__()
         self.renderer = renderer
         self.cancelled = cancelled
-        self.worker: Thread | None = None
-        self.capture: ViewportCapture | None = None
-        self.results: Queue[Path | str] = Queue()
+        self.worker: Optional[Thread] = None
+        self.capture: Optional[ViewportCapture] = None
+        self.results: Queue[Union[Path, str]] = Queue()
         self.poll = QTimer(self, interval=50)
         self.poll.timeout.connect(self.show_result)
 

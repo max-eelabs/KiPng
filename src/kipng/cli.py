@@ -10,6 +10,7 @@ from argparse import ArgumentParser, ArgumentTypeError, Namespace
 from math import isfinite
 from pathlib import Path
 from threading import Event
+from typing import Optional
 
 from .contracts import PreviewCancelled, PreviewError, ViewportCamera
 from .contracts.options import RENDER_CONTROLS, RenderOptions, slug
@@ -116,7 +117,7 @@ def render(args: Namespace, cancelled: Event) -> Path:
     )
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Optional[list[str]] = None) -> int:
     args = create_parser().parse_args(argv)
     with configure_logging(args.log_level):
         return run_render(args)

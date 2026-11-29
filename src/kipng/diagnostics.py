@@ -9,6 +9,7 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Optional
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 DEFAULT_LOG_LEVEL = "INFO"
@@ -75,7 +76,7 @@ def qt_diagnostics() -> Iterator[None]:
 
 
 @contextmanager
-def configure_logging(override: str | None = None) -> Iterator[Path | None]:
+def configure_logging(override: Optional[str] = None) -> Iterator[Optional[Path]]:
     """Route KiPng and Qt records for one entry-point run, then restore their settings."""
     raw_level = os.environ.get(LOG_LEVEL_ENV, DEFAULT_LOG_LEVEL) if override is None else override
     level = raw_level.strip().upper()

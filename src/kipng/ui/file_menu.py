@@ -5,6 +5,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Optional
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
@@ -27,7 +28,7 @@ class FileMenuBar(QMenuBar):
         reload_board: Callable[[], None],
         reset: Callable[[], None],
         close: Callable[[], bool],
-        log: Path | None,
+        log: Optional[Path],
     ) -> None:
         super().__init__(parent)
         self.setNativeMenuBar(False)

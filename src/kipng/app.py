@@ -7,6 +7,7 @@ import logging
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Optional
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -67,7 +68,7 @@ def main() -> int:
         return result
 
 
-def run_preview(log: Path | None) -> int:
+def run_preview(log: Optional[Path]) -> int:
     app = create_application()
     with TemporaryDirectory(prefix="kipng-") as directory:
         window = PreviewWindow(

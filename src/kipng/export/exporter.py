@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from typing import Optional
 
 from ..contracts import BoardSnapshot, BoardSource, PcbGeometry, PreviewCancelled, PreviewError
 from .board import KiCadBoardSource, stage_board
@@ -19,7 +20,7 @@ EXPORT_TIMEOUT_SECONDS = 120
 
 
 def export_board_model(
-    output: Path, cancelled: Event, *, source: BoardSource | None = None
+    output: Path, cancelled: Event, *, source: Optional[BoardSource] = None
 ) -> BoardSnapshot:
     board_source = source if source is not None else KiCadBoardSource()
     snapshot = board_source.read(cancelled)
@@ -29,7 +30,7 @@ def export_board_model(
 
 def export_snapshot_model(
     snapshot: BoardSnapshot, output: Path, cancelled: Event
-) -> PcbGeometry | None:
+) -> Optional[PcbGeometry]:
     """Write the preview GLB and return its PCB body bounds when available."""
     if cancelled.is_set():
         raise PreviewCancelled

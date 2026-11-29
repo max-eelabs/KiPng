@@ -50,7 +50,7 @@ def write_layered_model(path):
                 "name": f"board_{layer}",
                 "primitives": [{"attributes": {"POSITION": 0}, "material": i}],
             }
-            for layer, i in zip(layers, (0, 1, 2, 3, 0), strict=True)
+            for layer, i in zip(layers, (0, 1, 2, 3, 0))
         ],
         "nodes": [{"mesh": i} for i in range(len(layers))],
         "scenes": [{"nodes": list(range(len(layers)))}],
@@ -113,7 +113,8 @@ def test_color_scheme_switches_live_board_materials_and_restores_green(app, tmp_
 
         # White updates all board layers, including the silkscreen, in the current view.
         selector.setCurrentText("White")
-        for (material, layer), green in zip(view.board_materials, green_colors, strict=True):
+        assert len(view.board_materials) == len(green_colors)
+        for (material, layer), green in zip(view.board_materials, green_colors):
             color = material.property("baseColor")
             assert color != green
             if layer == "silkscreen":

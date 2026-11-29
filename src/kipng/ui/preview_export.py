@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from queue import Queue
 from threading import Event
+from typing import Optional, Union
 
 from ..contracts import BoardSnapshot, ModelExporter, PreviewCancelled, PreviewError
 
@@ -17,7 +18,7 @@ def prepare_preview_model(
     exporter: ModelExporter,
     model: Path,
     cancelled: Event,
-    results: Queue[BoardSnapshot | str | None],
+    results: Queue[Optional[Union[BoardSnapshot, str]]],
     reloading: bool,
 ) -> None:
     """Export off the Qt thread and enqueue the result for the window."""

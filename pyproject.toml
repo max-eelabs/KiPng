@@ -3,7 +3,7 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py39"
 line-length = 100
 src = ["src", "plugin", "tests"]
 extend-exclude = [".ref"]

@@ -18,8 +18,11 @@ Point = tuple[int, int, int]
 
 def facet_shade(a: Point, b: Point, c: Point) -> int:
     # Derive the slope of the paper from the three corner heights.
-    ux, uy, uz = (end - start for start, end in zip(a, b, strict=True))
-    vx, vy, vz = (end - start for start, end in zip(a, c, strict=True))
+    ax, ay, az = a
+    bx, by, bz = b
+    cx, cy, cz = c
+    ux, uy, uz = bx - ax, by - ay, bz - az
+    vx, vy, vz = cx - ax, cy - ay, cz - az
     area = ux * vy - uy * vx
     slope_x = (uz * vy - uy * vz) / area
     slope_y = (ux * vz - uz * vx) / area

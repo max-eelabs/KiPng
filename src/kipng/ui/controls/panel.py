@@ -8,6 +8,7 @@ from collections.abc import Callable
 from importlib import import_module
 from pkgutil import iter_modules
 from threading import Event
+from typing import Optional
 
 from PySide6.QtWidgets import QFrame, QScrollArea, QVBoxLayout, QWidget
 
@@ -22,13 +23,13 @@ LOGGER = logging.getLogger(__name__)
 class ControlsPanel(QWidget):
     def __init__(
         self,
-        get_viewport: Callable[[], BoardViewport | None],
-        renderer: ImageRenderer | None,
+        get_viewport: Callable[[], Optional[BoardViewport]],
+        renderer: Optional[ImageRenderer],
         cancelled: Event,
     ) -> None:
         super().__init__()
         self.get_viewport = get_viewport
-        self.snapshot: BoardSnapshot | None = None
+        self.snapshot: Optional[BoardSnapshot] = None
         self.setFixedWidth(240)
         self.setEnabled(False)
 
@@ -58,7 +59,7 @@ class ControlsPanel(QWidget):
             self.render_controls.button.clicked.connect(self.start_render)
             layout.addWidget(self.render_controls)
 
-    def set_ready(self, snapshot: BoardSnapshot | None) -> None:
+    def set_ready(self, snapshot: Optional[BoardSnapshot]) -> None:
         self.snapshot = snapshot
         self.setEnabled(True)
         if self.render_controls is not None:

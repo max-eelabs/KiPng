@@ -99,7 +99,7 @@ def test_preview_tags_both_mask_faces_for_viewport_palettes(tmp_path, write_glb)
     data = model.read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     updated = json.loads(data[20 : 20 + size])["materials"]
-    for original, material in zip(materials[:2], updated[:2], strict=True):
+    for original, material in zip(materials[:2], updated[:2]):
         assert material == {**original, "alphaCutoff": BOARD_MATERIAL_TAGS["soldermask"]}
     assert updated[2] == materials[2]
 

@@ -6,19 +6,21 @@
 from collections.abc import Iterator
 from copy import deepcopy
 from math import isclose
+from typing import Optional
 
 from .vrml import SourceMaterial
 
 COLOR_TOLERANCE = 0.0001
 
 
-def matching_opacity(material: dict, sources: tuple[SourceMaterial, ...]) -> float | None:
+def matching_opacity(material: dict, sources: tuple[SourceMaterial, ...]) -> Optional[float]:
     pbr = material.get("pbrMetallicRoughness", {})
     rgba = pbr.get("baseColorFactor")
     if (
         material.get("alphaMode", "OPAQUE") != "OPAQUE"
         or "baseColorTexture" in pbr
         or not rgba
+        or len(rgba) < 4
         or rgba[3] != 1.0
     ):
         return None
@@ -28,7 +30,7 @@ def matching_opacity(material: dict, sources: tuple[SourceMaterial, ...]) -> flo
         for source in sources
         if all(
             isclose(rendered, original, rel_tol=0, abs_tol=COLOR_TOLERANCE)
-            for rendered, original in zip(rgba[:3], source.color, strict=True)
+            for rendered, original in zip(rgba[:3], source.color)
         )
     }
     if len(matches) == 1 and (opacity := matches.pop()) < 1.0:
@@ -96,7 +98,7 @@ def restore_component_opacity(scene: dict, palettes: dict[str, tuple[SourceMater
                         **mesh,
                         "primitives": [
                             {**primitive, "material": index} if index is not None else primitive
-                            for primitive, index in zip(primitives, new_indexes, strict=True)
+                            for primitive, index in zip(primitives, new_indexes)
                         ],
                     }
                 )

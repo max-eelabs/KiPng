@@ -5,6 +5,7 @@
 
 import logging
 from pathlib import Path
+from typing import Optional
 
 from PySide6.QtCore import QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QVector2D
@@ -155,7 +156,7 @@ class BoardViewport(QQuickWidget):
         """Apply the view angles and refit the board to the current viewport."""
         self.rootObject().setCameraView(pitch, yaw, align_long_axis)
 
-    def capture_camera(self, geometry: PcbGeometry | None = None) -> ViewportCamera:
+    def capture_camera(self, geometry: Optional[PcbGeometry] = None) -> ViewportCamera:
         """Read the framed camera on the GUI thread."""
         scene = self.rootObject()
         angles = scene.property("cameraAngles")

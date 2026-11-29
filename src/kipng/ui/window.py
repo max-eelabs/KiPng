@@ -8,6 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
+from typing import Optional, Union
 
 from PySide6.QtCore import QByteArray, QSize, QTimer
 from PySide6.QtGui import QCloseEvent
@@ -31,9 +32,9 @@ class PreviewWindow(QWidget):
         self,
         model: Path,
         exporter: ModelExporter,
-        renderer: ImageRenderer | None = None,
+        renderer: Optional[ImageRenderer] = None,
         *,
-        log: Path | None = None,
+        log: Optional[Path] = None,
     ) -> None:
         super().__init__()
         self.setWindowTitle("KiPng - 3D Preview")
@@ -46,7 +47,7 @@ class PreviewWindow(QWidget):
         self.separator = QFrame()
         self.separator.setFrameShape(QFrame.Shape.VLine)
         self.cancelled = Event()
-        self.viewer: BoardViewport | None = None
+        self.viewer: Optional[BoardViewport] = None
         self.renderer = renderer
         self.controls = self.create_controls()
         self.split.addStretch(1)
@@ -75,13 +76,13 @@ class PreviewWindow(QWidget):
 
         self.model = model
         self.exporter = exporter
-        self.snapshot: BoardSnapshot | None = None
+        self.snapshot: Optional[BoardSnapshot] = None
         self.board_ready = False
-        self.workspace_geometry: QByteArray | None = None
+        self.workspace_geometry: Optional[QByteArray] = None
         self.pending_model = model
         self.reload_count = 0
-        self.results: Queue[BoardSnapshot | str | None] = Queue()
-        self.worker: Thread | None = None
+        self.results: Queue[Optional[Union[BoardSnapshot, str]]] = Queue()
+        self.worker: Optional[Thread] = None
         self.poll = QTimer(self, interval=50)
         self.poll.timeout.connect(self.show_result)
         self.viewport_timeout = QTimer(self, singleShot=True, interval=VIEWPORT_TIMEOUT_MS)

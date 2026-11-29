@@ -55,7 +55,8 @@ def test_export_restores_vrml_opacity_for_only_the_matching_footprint(
 
     # Only the lamp receives the two unambiguous source opacities.
     lamp_mesh = scene["meshes"][scene["nodes"][1]["mesh"]]
-    for primitive, opacity in zip(lamp_mesh["primitives"][:2], [0.25, 0], strict=True):
+    assert len(lamp_mesh["primitives"]) >= 2
+    for primitive, opacity in zip(lamp_mesh["primitives"][:2], [0.25, 0]):
         material = scene["materials"][primitive["material"]]
         assert material["alphaMode"] == "BLEND"
         assert material["pbrMetallicRoughness"]["baseColorFactor"][3] == opacity

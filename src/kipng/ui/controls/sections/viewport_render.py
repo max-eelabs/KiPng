@@ -4,6 +4,7 @@
 """Color scheme and PNG format settings for the Render section."""
 
 from collections.abc import Callable
+from typing import Optional
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QSlider, QVBoxLayout, QWidget
@@ -32,7 +33,7 @@ def combo_box(control: Control) -> QComboBox:
     return combo
 
 
-def create_section(get_viewport: Callable[[], BoardViewport | None]) -> QWidget:
+def create_section(get_viewport: Callable[[], Optional[BoardViewport]]) -> QWidget:
     section = QWidget()
     layout = QVBoxLayout(section)
     layout.setContentsMargins(0, 0, 0, 0)
@@ -83,7 +84,7 @@ def create_section(get_viewport: Callable[[], BoardViewport | None]) -> QWidget:
 
 
 def add_shadow_controls(
-    options: QFormLayout, get_viewport: Callable[[], BoardViewport | None]
+    options: QFormLayout, get_viewport: Callable[[], Optional[BoardViewport]]
 ) -> None:
     light_x = QSlider(Qt.Orientation.Horizontal)
     light_y = QSlider(Qt.Orientation.Horizontal)
