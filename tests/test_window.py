@@ -88,7 +88,7 @@ def test_loading_covers_split_until_viewport_is_ready(app, monkeypatch, tmp_path
         def reveal_with_stale_viewport_size():
             reveal_workspace()
             preview.stack.activate()
-            preview.split.activate()
+            preview.workspace.layout().activate()
             preview.viewer.resize(window.LOADER_SIZE)
 
         monkeypatch.setattr(preview, "reveal_workspace", reveal_with_stale_viewport_size)
@@ -123,7 +123,7 @@ def test_loading_covers_split_until_viewport_is_ready(app, monkeypatch, tmp_path
 
     # Shutdown releases the model and joins the worker.
     assert preview.viewer.released
-    assert not preview.worker.is_alive()
+    assert not preview.export_job.worker.is_alive()
 
 
 def test_export_error_stays_on_loading_screen(app, tmp_path):

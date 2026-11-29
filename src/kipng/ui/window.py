@@ -5,20 +5,20 @@
 
 import logging
 from pathlib import Path
-from queue import Empty, Queue
-from threading import Event, Thread
-from typing import Optional, Union
+from threading import Event
+from typing import Optional
 
 from PySide6.QtCore import QByteArray, QSize, QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QMessageBox, QStackedLayout, QWidget
+from PySide6.QtWidgets import QMessageBox, QStackedLayout, QWidget
 
 from ..contracts import BoardSnapshot, ImageRenderer, ModelExporter
 from .controls.panel import ControlsPanel
 from .copy_cli import copy_cli
 from .file_menu import FileMenuBar
 from .loading import LOADER_SIZE, LoadingScreen, resize_centered, show_compact
-from .preview_export import discard_model, prepare_preview_model
+from .preview_export import PreviewExport, PreviewResult, discard_model
+from .preview_workspace import PreviewWorkspace
 from .viewport.pane import BoardViewport, uses_native_viewport
 
 VIEWPORT_TIMEOUT_MS = 30_000
@@ -39,19 +39,10 @@ class PreviewWindow(QWidget):
         self.setWindowTitle("KiPng - 3D Preview")
         self.setMinimumSize(LOADER_SIZE)
 
-        self.workspace = QWidget()
-        self.split = QHBoxLayout(self.workspace)
-        self.split.setContentsMargins(0, 0, 0, 0)
-        self.split.setSpacing(0)
-        self.separator = QFrame()
-        self.separator.setFrameShape(QFrame.Shape.VLine)
         self.cancelled = Event()
         self.viewer: Optional[BoardViewport] = None
         self.renderer = renderer
-        self.controls = self.create_controls()
-        self.split.addStretch(1)
-        self.split.addWidget(self.separator)
-        self.split.addWidget(self.controls)
+        self.workspace = PreviewWorkspace(self.create_controls())
         # A native child window stacks above widgets and cannot sit behind the loader.
         self.loading = LoadingScreen()
         self.stack = QStackedLayout(self)
@@ -74,19 +65,20 @@ class PreviewWindow(QWidget):
         resize_centered(self, LOADER_SIZE)
 
         self.model = model
-        self.exporter = exporter
         self.snapshot: Optional[BoardSnapshot] = None
         self.board_ready = False
         self.workspace_geometry: Optional[QByteArray] = None
         self.pending_model = model
         self.reload_count = 0
-        self.results: Queue[Optional[Union[BoardSnapshot, str]]] = Queue()
-        self.worker: Optional[Thread] = None
-        self.poll = QTimer(self, interval=50)
-        self.poll.timeout.connect(self.show_result)
+        self.export_job = PreviewExport(self, exporter, self.cancelled)
+        self.export_job.finished.connect(self.show_result)
         self.viewport_timeout = QTimer(self, singleShot=True, interval=VIEWPORT_TIMEOUT_MS)
         self.viewport_timeout.timeout.connect(self.show_viewport_timeout)
         self.update_menu()
+
+    @property
+    def controls(self) -> ControlsPanel:
+        return self.workspace.controls
 
     def create_controls(self) -> ControlsPanel:
         controls = ControlsPanel(lambda: self.viewer, self.renderer, self.cancelled)
@@ -97,7 +89,7 @@ class PreviewWindow(QWidget):
     def update_menu(self) -> None:
         render = self.controls.render_controls
         rendering = render is not None and render.busy
-        loading = self.poll.isActive() or self.viewport_timeout.isActive()
+        loading = self.export_job.pending or self.viewport_timeout.isActive()
         ready = self.board_ready and not loading and not rendering and not self.cancelled.is_set()
         self.menu_bar.set_availability(ready, self.snapshot is not None, render is not None)
 
@@ -112,14 +104,8 @@ class PreviewWindow(QWidget):
         self.loading.show_progress()
         self.stack.setCurrentWidget(self.loading)
         self.loading.show()
-        self.worker = Thread(
-            target=prepare_preview_model,
-            args=(self.exporter, model, self.cancelled, self.results, self.reload_count > 0),
-            name="board-preview",
-        )
-        self.poll.start()
+        self.export_job.start(model, reloading=self.reload_count > 0)
         self.update_menu()
-        self.worker.start()
 
     def reload_board(self) -> None:
         if not self.menu_bar.reload_action.isEnabled():
@@ -136,21 +122,10 @@ class PreviewWindow(QWidget):
             return
 
         self.viewer.reset_settings()
-        previous = self.controls
-        self.controls = self.create_controls()
-        self.split.replaceWidget(previous, self.controls)
-        previous.hide()
-        previous.deleteLater()
+        self.workspace.replace_controls(self.create_controls())
         self.controls.set_ready(self.snapshot)
 
-    def show_result(self) -> None:
-        try:
-            result = self.results.get_nowait()
-        except Empty:
-            return
-        self.poll.stop()
-        if self.worker is not None:
-            self.worker.join()
+    def show_result(self, result: PreviewResult) -> None:
         if isinstance(result, str):
             if self.pending_model != self.model:
                 discard_model(self.pending_model)
@@ -174,8 +149,7 @@ class PreviewWindow(QWidget):
             self.viewer = BoardViewport(native=True) if uses_native_viewport() else BoardViewport()
             self.viewer.ready.connect(self.show_workspace)
             self.viewer.failed.connect(self.show_error)
-            self.split.takeAt(0)
-            self.split.insertWidget(0, self.viewer, 1)
+            self.workspace.mount_viewport(self.viewer)
         else:
             self.viewer.release_model()
         if uses_native_viewport():
@@ -192,9 +166,9 @@ class PreviewWindow(QWidget):
         self.viewport_timeout.stop()
         self.board_ready = True
         self.reveal_workspace()
-        for layout in (self.stack, self.split):
-            layout.invalidate()
-            layout.activate()
+        self.stack.invalidate()
+        self.stack.activate()
+        self.workspace.refresh_layout()
         self.viewer.fit_board()
 
     def size_workspace(self) -> None:
@@ -236,15 +210,14 @@ class PreviewWindow(QWidget):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.cancelled.set()
-        self.poll.stop()
+        self.export_job.stop_polling()
         self.viewport_timeout.stop()
         self.controls.stop_polling()
         super().closeEvent(event)
 
     def shutdown(self) -> None:
         self.cancelled.set()
-        if self.worker is not None:
-            self.worker.join()
+        self.export_job.join()
         self.controls.shutdown()
         if self.viewer is not None:
             self.viewer.release_model()
