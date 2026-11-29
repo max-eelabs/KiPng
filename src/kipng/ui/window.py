@@ -192,9 +192,9 @@ class PreviewWindow(QWidget):
         self.viewport_timeout.stop()
         self.board_ready = True
         self.reveal_workspace()
-        # Refit after the compact loader has given way to the full viewport geometry.
-        self.stack.activate()
-        self.split.activate()
+        for layout in (self.stack, self.split):
+            layout.invalidate()
+            layout.activate()
         self.viewer.fit_board()
 
     def size_workspace(self) -> None:

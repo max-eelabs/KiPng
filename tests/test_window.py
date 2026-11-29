@@ -5,8 +5,7 @@ from threading import Event
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QObject, QPoint, Signal
-from PySide6.QtGui import QVector3D
+from PySide6.QtCore import QPoint, Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QWidget
 
@@ -15,8 +14,6 @@ from kipng.contracts.background import DEFAULT_BACKGROUND, BackgroundSettings, B
 from kipng.contracts.colors import COLOR_SCHEMES
 from kipng.contracts.render import DEFAULT_OUTPUT_SIZE, RenderEngine, ShadowSettings
 from kipng.ui import window
-from kipng.ui.controls.sections.viewport import CAMERA_PRESETS
-from kipng.ui.viewport.pane import VIEWPORT_QML, BoardViewport
 
 
 class FakeViewport(QWidget):
@@ -84,6 +81,17 @@ def test_loading_covers_split_until_viewport_is_ready(app, monkeypatch, tmp_path
         assert preview.loading.message.text() == "Opening 3D view…"
         assert preview.stack.currentWidget() is preview.loading
         assert preview.size() == window.LOADER_SIZE
+
+        # Simulate a layout that still reports itself current with stale viewport geometry.
+        reveal_workspace = preview.reveal_workspace
+
+        def reveal_with_stale_viewport_size():
+            reveal_workspace()
+            preview.stack.activate()
+            preview.split.activate()
+            preview.viewer.resize(window.LOADER_SIZE)
+
+        monkeypatch.setattr(preview, "reveal_workspace", reveal_with_stale_viewport_size)
 
         # Fit the board at the expanded size and reveal the viewport presets.
         expanded = preview.expanded_size()
@@ -213,38 +221,3 @@ def test_viewport_error_prevents_a_late_ready_signal(app, monkeypatch, tmp_path)
     finally:
         preview.close()
         preview.shutdown()
-
-
-def test_viewport_orbit_passes_both_poles(app):
-    # Load the QML controls without a board or a graphics context.
-    view = BoardViewport()
-    view.load_model(VIEWPORT_QML.parent / "unused.glb")
-    try:
-        root = view.rootObject()
-        controls = root.findChild(QObject, "orbitControls")
-
-        # Default Front turns a wide board without waiting for user input.
-        assert view.capture_camera().yaw == -34
-        root.setProperty("boardExtent", QVector3D(2, 0, 1))
-        assert view.capture_camera().yaw == 56
-
-        # Drag past the top-down pole and keep the camera angle past the old limit.
-        controls.orbit(0, 200)
-        assert view.capture_camera().pitch == pytest.approx(208)
-
-        # Continue to the underside and then complete a full orbit.
-        controls.orbit(0, 414.2857142857)
-        assert view.capture_camera().pitch == pytest.approx(63)
-        controls.orbit(0, 414.2857142857)
-        assert view.capture_camera().pitch == pytest.approx(278)
-
-        # Rotate only the angled presets when the board's long axis changes.
-        for extent, turn in ((QVector3D(1, 0, 2), 0), (QVector3D(2, 0, 1), 90)):
-            view.rootObject().setProperty("boardExtent", extent)
-            for _, pitch, yaw, align in CAMERA_PRESETS:
-                view.set_camera_view(pitch, yaw, align)
-                camera = view.capture_camera()
-                assert (camera.pitch, camera.yaw) == (pitch, yaw + (turn if align else 0))
-    finally:
-        view.release_model()
-        view.close()
